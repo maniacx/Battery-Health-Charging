@@ -38,6 +38,7 @@ BAT0_FORCE_DISCHARGE_PATH='/sys/class/power_supply/BAT0/charge_behaviour'
 BAT1_FORCE_DISCHARGE_PATH='/sys/class/power_supply/BAT1/charge_behaviour'
 CMB0_END_PATH='/sys/class/power_supply/CMB0/charge_control_end_threshold'
 CMB1_END_PATH='/sys/class/power_supply/CMB1/charge_control_end_threshold'
+HP_PATH='/sys/class/firmware-attributes/hp-bioscfg/attributes/Battery Health Manager/current_value'
 DELL_BAT0_CHARGE_TYPES_PATH='/sys/class/power_supply/BAT0/charge_types'
 DELL_BAT1_CHARGE_TYPES_PATH='/sys/class/power_supply/BAT1/charge_types'
 DELL_PW='/sys/class/firmware-attributes/dell-wmi-sysman/authentication/Admin/current_password'
@@ -208,6 +209,10 @@ case "$TOOLCMD" in
         ;;
     LENOVO)
         echo "$ARG1" >"$LENOVO_PATH" &&
+            exit "$EXIT_SUCCESS" || exit "$EXIT_ERROR"
+        ;;
+    HP)
+        echo "$ARG1" >"$HP_PATH" &&
             exit "$EXIT_SUCCESS" || exit "$EXIT_ERROR"
         ;;
     SONY)
