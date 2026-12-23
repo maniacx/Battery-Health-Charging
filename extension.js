@@ -5,6 +5,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import * as Driver from './lib/driver.js';
 import * as PowerIcon from './lib/powerIcon.js';
+import * as ReplugMonitor from './lib/replugMonitor.js';
 
 // 1.  _initializeDriver which start thresholdpanel runs only in [user] session-mode. _initializeDriver is destroyed in [unlock-dialog] session-mode
 // _initializeDriver initializes and checks hardware compatibility and displays an indicator of current charging mode in system-tray and also provides a
@@ -56,6 +57,14 @@ export default class BatteryHealthCharging extends Extension {
         if (!Main.sessionMode.isLocked && initializeDriver === null)
             initializeDriver = new Driver.IntializeDriver(this._settings, this);
 
+        // While locked there is no driver: the mode is saved and gets applied when the driver starts on unlock
+        this._replugMonitor = new ReplugMonitor.ReplugMonitor(this._settings, linePowerDevices, mode => {
+            if (initializeDriver)
+                initializeDriver.applyMode(mode);
+            else
+                this._settings.set_string('charging-mode', mode);
+        });
+
         // Destroy _initializeDriver on [unlock-dialog] / create _initializeDriver in [user]
         this._sessionId = Main.sessionMode.connect('updated', session => {
         // enable _initializeDriver when entering from [unlock-dialog] to [user] session-mode.
@@ -81,6 +90,8 @@ export default class BatteryHealthCharging extends Extension {
             initializeDriver.destroy();
             initializeDriver = null;
         }
+        this._replugMonitor?.destroy();
+        this._replugMonitor = null;
         this._powerIcon.destroy();
         this._powerIcon = null;
         this._settings = null;

@@ -96,6 +96,18 @@
             </child>
           </object>
         </child>
+        <child>
+          <object class="AdwActionRow" id="replug_mode_row">
+            <property name="title" translatable="yes">Leave Full Capacity mode when charger is reconnected</property>
+            <property name="subtitle" translatable="yes">Use Full Capacity mode temporarily, e.g. before a trip. After using the laptop on battery, the selected mode is applied when the charger is connected again.</property>
+            <property name="activatable-widget">replug_mode</property>
+            <child>
+              <object class="GtkDropDown" id="replug_mode">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
       </object>
     </child>
     <child>
