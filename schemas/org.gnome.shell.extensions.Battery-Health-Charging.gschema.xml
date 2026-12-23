@@ -57,6 +57,14 @@
             <default>"ful"</default>
             <summary>'ful' = Full Capacity mode, 'bal' = balance mode, 'max' = maximum lifespan mode</summary>
         </key>
+        <key name="replug-mode" type="s">
+            <default>""</default>
+            <summary>Mode to apply when the charger is reconnected after using 'ful' on battery. Empty = disabled</summary>
+        </key>
+        <key name="replug-state" type="s">
+            <default>"idle"</default>
+            <summary>Internal state used by replug-mode: 'idle', 'plugged' or 'unplugged'</summary>
+        </key>
         
         <key name="default-threshold" type="b">
             <default>true</default>

@@ -3,6 +3,7 @@ import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Gtk from 'gi://Gtk';
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import * as Helper from '../lib/helper.js';
@@ -21,6 +22,8 @@ export const General = GObject.registerClass({
         'show_system_indicator',
         'indicator_position',
         'amend_power_indicator',
+        'replug_mode_row',
+        'replug_mode',
         'service_installer',
         'install_service',
         'install_service_button',
@@ -56,6 +59,7 @@ export const General = GObject.registerClass({
         }
 
         this._setIndicatorPosistionRange();
+        this._setupReplugMode();
 
         if (this._deviceNeedRootPermission) {
             this._service_installer.visible = true;
@@ -154,6 +158,28 @@ export const General = GObject.registerClass({
         } else {
             this._icon_style_mode_row.sensitive = true;
         }
+    }
+
+    _setupReplugMode() {
+        this._replug_mode_row.visible = !!this._currentDevice && !this._deviceHaveDualBattery;
+        if (!this._replug_mode_row.visible)
+            return;
+
+        const modes = [['', _('Disabled')]];
+        if (this._currentDevice.deviceHaveBalancedMode)
+            modes.push(['bal', _('Balanced')]);
+        modes.push(['max', _('Max Lifespan')]);
+        if (this._currentDevice.deviceHaveAdaptiveMode)
+            modes.push(['adv', _('Adaptive')]);
+        if (this._currentDevice.deviceHaveExpressMode)
+            modes.push(['exp', _('Express')]);
+
+        this._replug_mode.model = Gtk.StringList.new(modes.map(([, label]) => label));
+        const current = this._settings.get_string('replug-mode');
+        this._replug_mode.selected = Math.max(0, modes.findIndex(([mode]) => mode === current));
+        this._replug_mode.connect('notify::selected', () => {
+            this._settings.set_string('replug-mode', modes[this._replug_mode.selected][0]);
+        });
     }
 
     _setIndicatorPosistionRange() {
