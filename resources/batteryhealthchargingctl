@@ -54,6 +54,7 @@ ARG1=${2:-0}
 ARG2=${3:-0}
 ARG3=${4:-0}
 ARG4=${5:-0}
+VALIDATED_TOOLPATH=''
 
 function generate_program_condition() {
     local tool_out="$1"
@@ -87,6 +88,21 @@ function check_installation() {
 
     EXTDIR=$ARG1
     TOOL_USER=$ARG2
+
+    if [[ ! "$TOOL_USER" =~ ^[A-Za-z0-9._-]+$ ]]; then
+        echo "$EXTENSION_NAME: invalid user name!"
+        exit ${EXIT_ERROR}
+    fi
+
+    if [[ "$EXTDIR" != /* || ! -d "$EXTDIR" ]]; then
+        echo "$EXTENSION_NAME: invalid extension directory!"
+        exit ${EXIT_ERROR}
+    fi
+    EXTDIR="$(realpath -e -- "$EXTDIR" 2>/dev/null)" || {
+        echo "$EXTENSION_NAME: invalid extension directory!"
+        exit ${EXIT_ERROR}
+    }
+
     RULE_IN="${EXTDIR}/10-${RULE_BASE}.rules"
 
     if [[ "$LEGACY_POLKIT" = true ]]; then
@@ -104,14 +120,14 @@ function check_installation() {
 
     if [[ "$LEGACY_POLKIT" = true ]]; then
         echo "$EXTENSION_NAME: checking legacy rules and policies !"
-        if ! sed -e "s:{{RULE_BASE}}:${RULE_BASE}:g" "${RULE_IN}" |
+        if ! sed -e "s:{{RULE_BASE}}:${RULE_BASE}:g" -- "${RULE_IN}" |
             cmp --silent "${RULE_OUT}"; then
             echo "$EXTENSION_NAME: installation needs to update rules !"
             exit ${EXIT_NEEDS_UPDATE}
         else
             if ! sed -e "s:{{PATH}}:${TOOL_OUT}:g" \
                 -e "s:{{ACTION_BASE}}:${ACTION_BASE}:g" \
-                -e "s:{{ACTION_ID}}:${ACTION_ID}:g" "${ACTION_IN}" |
+                -e "s:{{ACTION_ID}}:${ACTION_ID}:g" -- "${ACTION_IN}" |
                 cmp --silent "${ACTION_OUT}"; then
                 echo "$EXTENSION_NAME: installation needs to update policies!"
                 exit ${EXIT_NEEDS_UPDATE}
@@ -126,7 +142,7 @@ function check_installation() {
 
         if ! sed \
             -e "s:{{PROGRAM_CONDITION}}:${PROGRAM_CONDITION}:g" \
-            -e "s:{{TOOL_USER}}:${TOOL_USER}:g" "${RULE_IN}" |
+            -e "s:{{TOOL_USER}}:${TOOL_USER}:g" -- "${RULE_IN}" |
             cmp --silent "${RULE_OUT}"; then
             echo "$EXTENSION_NAME: installation needs updating rules!"
             exit ${EXIT_NEEDS_UPDATE}
@@ -146,6 +162,7 @@ function check_installation() {
 function validate_path() {
     local TOOLPATH="$1"
     local TOOLNAME="$2"
+    VALIDATED_TOOLPATH=''
 
     TOOLPATH="$(realpath -e -- "$TOOLPATH" 2>/dev/null)" || return 1
     [[ "$TOOLPATH" == *"$TOOLNAME" && -f "$TOOLPATH" && -x "$TOOLPATH" ]] || return 1
@@ -164,6 +181,7 @@ function validate_path() {
     )
     for BASEPATH in "${VALIDPATHS[@]}"; do
         if [[ "$TOOLPATH" == "${BASEPATH}"* && "$TOOLPATH" == *"$TOOLNAME" ]]; then
+            VALIDATED_TOOLPATH="$TOOLPATH"
             return 0
         fi
     done
@@ -391,37 +409,37 @@ case "$TOOLCMD" in
         ;;
     DELL_SMBIOS_READ)
         validate_path "$ARG1" "/smbios-battery-ctl" &&
-            "$ARG1" --get-charging-cfg &&
+            "$VALIDATED_TOOLPATH" --get-charging-cfg &&
             exit "$EXIT_SUCCESS" || exit "$EXIT_ERROR"
         ;;
     DELL_SMBIOS_WRITE)
         validate_path "$ARG1" "/smbios-battery-ctl" &&
             {
                 if [ "$ARG2" = "adv" ]; then
-                    "$ARG1" --set-charging-mode='adaptive'
+                    "$VALIDATED_TOOLPATH" --set-charging-mode='adaptive'
                 elif [ "$ARG2" = "exp" ]; then
-                    "$ARG1" --set-charging-mode='express'
+                    "$VALIDATED_TOOLPATH" --set-charging-mode='express'
                 else
-                    "$ARG1" --set-charging-mode='custom' &&
-                        "$ARG1" --set-custom-charge-interval="$ARG2" "$ARG3"
+                    "$VALIDATED_TOOLPATH" --set-charging-mode='custom' &&
+                        "$VALIDATED_TOOLPATH" --set-custom-charge-interval="$ARG2" "$ARG3"
                 fi
             } &&
             exit "$EXIT_SUCCESS" || exit "$EXIT_ERROR"
         ;;
     DELL_CCTK_READ)
         validate_path "$ARG1" "/cctk" &&
-            "$ARG1" --PrimaryBattChargeCfg &&
+            "$VALIDATED_TOOLPATH" --PrimaryBattChargeCfg &&
             exit "$EXIT_SUCCESS" || exit "$EXIT_ERROR"
         ;;
     DELL_CCTK_WRITE)
         validate_path "$ARG1" "/cctk" &&
             {
                 if [ "$ARG2" = "adv" ]; then
-                    "$ARG1" --PrimaryBattChargeCfg=Adaptive
+                    "$VALIDATED_TOOLPATH" --PrimaryBattChargeCfg=Adaptive
                 elif [ "$ARG2" = "exp" ]; then
-                    "$ARG1" --PrimaryBattChargeCfg=Express
+                    "$VALIDATED_TOOLPATH" --PrimaryBattChargeCfg=Express
                 else
-                    "$ARG1" --PrimaryBattChargeCfg=Custom:"$ARG2"-"$ARG3"
+                    "$VALIDATED_TOOLPATH" --PrimaryBattChargeCfg=Custom:"$ARG2"-"$ARG3"
                 fi
             }
         COMMAND_EXIT_STATUS="$?"
@@ -439,11 +457,11 @@ case "$TOOLCMD" in
         validate_path "$ARG1" "/cctk" &&
         {
             if [ "$ARG2" = "adv" ]; then
-                "$ARG1" --ValSetupPwd="$BIOS_PASSWORD" --PrimaryBattChargeCfg=Adaptive
+                "$VALIDATED_TOOLPATH" --ValSetupPwd="$BIOS_PASSWORD" --PrimaryBattChargeCfg=Adaptive
             elif [ "$ARG2" = "exp" ]; then
-                "$ARG1" --ValSetupPwd="$BIOS_PASSWORD" --PrimaryBattChargeCfg=Express
+                "$VALIDATED_TOOLPATH" --ValSetupPwd="$BIOS_PASSWORD" --PrimaryBattChargeCfg=Express
             else
-                "$ARG1" --ValSetupPwd="$BIOS_PASSWORD" --PrimaryBattChargeCfg=Custom:"$ARG2"-"$ARG3"
+                "$VALIDATED_TOOLPATH" --ValSetupPwd="$BIOS_PASSWORD" --PrimaryBattChargeCfg=Custom:"$ARG2"-"$ARG3"
             fi
         }
 
@@ -530,22 +548,22 @@ case "$TOOLCMD" in
         ;;
     FRAMEWORK_TOOL_THRESHOLD_READ)
         validate_path "$ARG1" "/framework_tool" &&
-            "$ARG1" --driver "$ARG2" --charge-limit &&
+            "$VALIDATED_TOOLPATH" --driver "$ARG2" --charge-limit &&
             exit "$EXIT_SUCCESS" || exit "$EXIT_ERROR"
         ;;
     FRAMEWORK_TOOL_THRESHOLD_WRITE)
         validate_path "$ARG1" "/framework_tool" &&
-            "$ARG1" --driver "$ARG2" --charge-limit "$ARG3" &&
+            "$VALIDATED_TOOLPATH" --driver "$ARG2" --charge-limit "$ARG3" &&
             exit "$EXIT_SUCCESS" || exit "$EXIT_ERROR"
         ;;
     ECTOOL_THRESHOLD_READ)
         validate_path "$ARG1" "/ectool" &&
-            "$ARG1" chargecontrol &&
+            "$VALIDATED_TOOLPATH" chargecontrol &&
             exit "$EXIT_SUCCESS" || exit "$EXIT_ERROR"
         ;;
     ECTOOL_THRESHOLD_WRITE)
         validate_path "$ARG1" "/ectool" &&
-            "$ARG1" chargecontrol normal "$ARG2" "$ARG3" &&
+            "$VALIDATED_TOOLPATH" chargecontrol normal "$ARG2" "$ARG3" &&
             exit "$EXIT_SUCCESS" || exit "$EXIT_ERROR"
         ;;
     *)
