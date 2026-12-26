@@ -87,6 +87,21 @@ function check_installation() {
 
     EXTDIR=$ARG1
     TOOL_USER=$ARG2
+
+    if [[ ! "$TOOL_USER" =~ ^[A-Za-z0-9._-]+$ ]]; then
+        echo "$EXTENSION_NAME: invalid user name!"
+        exit ${EXIT_ERROR}
+    fi
+
+    if [[ "$EXTDIR" != /* || ! -d "$EXTDIR" ]]; then
+        echo "$EXTENSION_NAME: invalid extension directory!"
+        exit ${EXIT_ERROR}
+    fi
+    EXTDIR="$(realpath -e -- "$EXTDIR" 2>/dev/null)" || {
+        echo "$EXTENSION_NAME: invalid extension directory!"
+        exit ${EXIT_ERROR}
+    }
+
     RULE_IN="${EXTDIR}/10-${RULE_BASE}.rules"
 
     if [[ "$LEGACY_POLKIT" = true ]]; then
@@ -104,14 +119,14 @@ function check_installation() {
 
     if [[ "$LEGACY_POLKIT" = true ]]; then
         echo "$EXTENSION_NAME: checking legacy rules and policies !"
-        if ! sed -e "s:{{RULE_BASE}}:${RULE_BASE}:g" "${RULE_IN}" |
+        if ! sed -e "s:{{RULE_BASE}}:${RULE_BASE}:g" -- "${RULE_IN}" |
             cmp --silent "${RULE_OUT}"; then
             echo "$EXTENSION_NAME: installation needs to update rules !"
             exit ${EXIT_NEEDS_UPDATE}
         else
             if ! sed -e "s:{{PATH}}:${TOOL_OUT}:g" \
                 -e "s:{{ACTION_BASE}}:${ACTION_BASE}:g" \
-                -e "s:{{ACTION_ID}}:${ACTION_ID}:g" "${ACTION_IN}" |
+                -e "s:{{ACTION_ID}}:${ACTION_ID}:g" -- "${ACTION_IN}" |
                 cmp --silent "${ACTION_OUT}"; then
                 echo "$EXTENSION_NAME: installation needs to update policies!"
                 exit ${EXIT_NEEDS_UPDATE}
@@ -126,7 +141,7 @@ function check_installation() {
 
         if ! sed \
             -e "s:{{PROGRAM_CONDITION}}:${PROGRAM_CONDITION}:g" \
-            -e "s:{{TOOL_USER}}:${TOOL_USER}:g" "${RULE_IN}" |
+            -e "s:{{TOOL_USER}}:${TOOL_USER}:g" -- "${RULE_IN}" |
             cmp --silent "${RULE_OUT}"; then
             echo "$EXTENSION_NAME: installation needs updating rules!"
             exit ${EXIT_NEEDS_UPDATE}
